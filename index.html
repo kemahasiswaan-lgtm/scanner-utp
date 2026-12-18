@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="author" content="ZXing for JS">
+  <title>Presensi CETAK KTM</title>
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.5.0/css/all.css"
+    integrity="sha384-B4dIYHKNBt8Bc12p+WXckhzcICo0wtJAoU8YZTY5qE0Id1GSseTk6S+L3BlXeVIU" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+    integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500&display=swap" rel="stylesheet">
+  <style>
+     /* RESPONSIVE STYLES */
+     * {
+       box-sizing: border-box;
+     }
+
+     body {
+       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+       margin: 0;
+       padding: 0;
+       background: #f8f9fa;
+     }
+
+     .wrapper {
+       min-height: 100vh;
+       display: flex;
+       flex-direction: column;
+     }
+
+     .container {
+       flex: 1;
+       padding: 10px;
+     }
+
+     #frame {
+       background: white;
+       border-radius: 15px;
+       box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+       padding: 20px;
+       margin: 10px auto;
+       max-width: 100%;
+       width: 100%;
+     }
+
+     /* Responsive video */
+     .video-container {
+       position: relative;
+       width: 100%;
+       max-width: 300px;
+       margin: 0 auto;
+     }
+
+     #video {
+       width: 100% !important;
+       height: auto !important;
+       max-width: 300px;
+       border-radius: 10px;
+       border: 3px solid #6c63ff;
+     }
+
+     /* Responsive buttons */
+     .btn {
+       width: 120px;
+       height: 45px;
+       font-size: 14px;
+       border-radius: 25px;
+       margin: 5px;
+       transition: all 0.3s ease;
+     }
+
+     .btn:hover {
+       transform: translateY(-2px);
+       box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+     }
+
+     /* Responsive title */
+     .title {
+       font-size: clamp(18px, 4vw, 24px);
+       color: #333;
+       margin-bottom: 15px;
+       text-align: center;
+       font-weight: bold;
+     }
+
+     /* TTS Controls */
+     .tts-controls {
+       background: #e3f2fd;
+       padding: 10px;
+       border-radius: 10px;
+       margin: 10px 0;
+       text-align: center;
+     }
+
+     .tts-btn {
+       background: #2196f3;
+       color: white;
+       border: none;
+       padding: 8px 15px;
+       border-radius: 20px;
+       margin: 0 5px;
+       cursor: pointer;
+       font-size: 12px;
+     }
+
+     .tts-btn:disabled {
+       background: #ccc;
+       cursor: not-allowed;
+     }
+
+     /* Responsive form elements */
+     select, input {
+       width: 100% !important;
+       font-size: 14px;
+     }
+
+     #sourceSelectPanel {
+       margin: 15px 0;
+     }
+
+     /* Loading overlay */
+     #loadingData {
+       position: fixed;
+       top: 0;
+       left: 0;
+       z-index: 10000;
+       width: 100vw;
+       height: 100vh;
+       background: rgba(255,255,255,0.95);
+       display: flex;
+       justify-content: center;
+       align-items: center;
+     }
+
+     .spinner-border {
+       width: 3rem;
+       height: 3rem;
+     }
+
+     /* Footer responsive */
+     .footer {
+       margin-top: auto;
+       padding: 15px 0;
+       background: #343a40;
+       color: white;
+       width: 100%;
+     }
+
+     .footer a {
+       color: #4dabf7;
+       text-decoration: none;
+     }
+
+     .footer p {
+       margin: 0;
+       font-size: 12px;
+     }
+
+     /* QR Result styling */
+     .qr-result {
+       background: #e8f5e8;
+       padding: 15px;
+       border-radius: 10px;
+       border-left: 4px solid #28a745;
+       margin: 10px 0;
+       word-break: break-word;
+       font-size: clamp(14px, 3vw, 16px);
+     }
+
+     /* TTS Status Indicator */
+     .tts-status {
+       display: inline-block;
+       width: 10px;
+       height: 10px;
+       border-radius: 50%;
+       margin-right: 5px;
+     }
+
+     .tts-speaking {
+       background: #4caf50;
+       animation: pulse 1s infinite;
+     }
+
+     .tts-idle {
+       background: #ccc;
+     }
+
+     @keyframes pulse {
+       0% { opacity: 1; }
+       50% { opacity: 0.5; }
+       100% { opacity: 1; }
+     }
+
+     /* Media Queries for different screen sizes */
+     @media (max-width: 768px) {
+       .container {
+         padding: 5px;
+       }
+
+       #frame {
+         padding: 15px;
+         margin: 5px auto;
+       }
+
+       .btn {
+         width: 100px;
+         height: 40px;
+         font-size: 12px;
+       }
+
+       .video-container {
+         max-width: 250px;
+       }
+
+       .tts-btn {
+         padding: 6px 12px;
+         font-size: 11px;
+       }
+     }
+
+     @media (max-width: 480px) {
+       .container {
+         padding: 2px;
+       }
+
+       #frame {
+         padding: 10px;
+         border-radius: 10px;
+       }
+
+       .btn {
+         width: 90px;
+         height: 38px;
+         font-size: 11px;
+         margin: 3px;
+       }
+
+       .title {
+         font-size: 16px;
+       }
+
+       .video-container {
+         max-width: 200px;
+       }
+     }
+  </style>
+</head>
+
+<body>
+
+  <main class="wrapper">
+    <div id="loadingData" class="d-flex justify-content-center align-items-center invisible">
+      <div class="spinner-border spinner-border-sm" style="color: #1796F3;" role="status"></div>
+    </div>
+
+    <section class="container">
+      <div id="frame">
+        <div class="title">PRESENSI CETAK KTM</div>
+        <hr style="border-width:2px; background-color:#e9ecef">
+
+        <center>
+          <div class="start-reset" style="padding:10px 0;">
+            <button class="btn btn-primary mb-2" id="startButton">
+              <i class="fas fa-camera"></i> SCAN
+            </button>
+            <button class="btn btn-danger mb-2" id="resetButton">
+              <i class="fas fa-redo"></i> RESET
+            </button>
+          </div>
+
+          <div class="video-container">
+            <video id="video" style="display:none;" playsinline muted></video>
+          </div>
+        </center>
+
+        <div id="sourceSelectPanel" style="display:none" class="mb-3">
+          <label for="sourceSelect" style="font-size:14px;">Pilih Kamera:</label>
+          <select class="form-control" id="sourceSelect"></select>
+        </div>
+
+        <!-- TTS Controls -->
+        <div id="ttsControls" class="tts-controls" style="display: none;">
+          <label style="font-size:14px; font-weight:bold; color:#1976d2;">
+            <span id="ttsStatus" class="tts-status tts-idle"></span>
+            <i class="fas fa-volume-up"></i> Text-to-Speech:
+          </label>
+          <br>
+          <button class="tts-btn" id="playTTS">
+            <i class="fas fa-play"></i> Putar Ulang
+          </button>
+          <button class="tts-btn" id="stopTTS" disabled>
+            <i class="fas fa-stop"></i> Stop
+          </button>
+          <button class="tts-btn" id="repeatTTS">
+            <i class="fas fa-redo"></i> Ulangi
+          </button>
+          <span id="ttsMessage" style="font-size:12px; color:#666; display:block; margin-top:5px;">
+            Suara akan diputar otomatis setelah scan
+          </span>
+        </div>
+
+        <div class="divResult">
+          <label style="font-size:14px;">Hasil Scan:</label>
+          <pre><code id="result" class="qr-result"></code></pre>
+        </div>
+
+        <form>
+          <input type="hidden" id="Latitude2" name="Latitude" required>
+          <input type="hidden" id="Longitude2" name="Longitude" required>
+        </form>
+      </div>
+    </section>
+
+    <footer class="footer text-center">
+      <div class="container">
+        <p>
+          <a target="_blank" href="https://bit.ly/wamawaUTP" title="Kemahasiswaan UTP Surakarta">
+            Kemahasiswaan UTP Surakarta
+          </a>
+        </p>
+      </div>
+    </footer>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
+  <script type="text/javascript" src="https://unpkg.com/@zxing/library@0.15.1/umd/index.min.js"></script>
+
+  <script type="text/javascript">
+    // ================= KONFIGURASI (WAJIB DIISI) =================
+    // URL deployment Apps Script yang "Who has access: Anyone" (lihat petunjuk)
+    const API_URL   = 'https://script.google.com/macros/s/AKfycbyPVQ5WQ8an6xL7wA8R61ZJ7DedlLRw1ITqugaQdEVWOZRc43wyPOURk9fO1kI_wFaYmA/exec';
+    // Harus sama persis dengan API_TOKEN di code.gs
+    const API_TOKEN = 'KTM-UTP-2026';
+
+    // ================= TEXT-TO-SPEECH =================
+    const synth = window.speechSynthesis;
+    let currentUtterance = null;
+    let lastScanResult = "";
+
+    function setTTSButtons(speaking) {
+      document.getElementById('playTTS').disabled = speaking;
+      document.getElementById('stopTTS').disabled = !speaking;
+      document.getElementById('repeatTTS').disabled = speaking;
+      document.getElementById('ttsStatus').className = 'tts-status ' + (speaking ? 'tts-speaking' : 'tts-idle');
+    }
+
+    function speakText(text) {
+      if (!synth) {
+        document.getElementById('ttsMessage').textContent = 'TTS tidak didukung browser ini';
+        return;
+      }
+      stopSpeech();
+
+      currentUtterance = new SpeechSynthesisUtterance(text);
+      currentUtterance.lang = 'id-ID';
+      currentUtterance.rate = 0.9;
+      currentUtterance.pitch = 1.0;
+      currentUtterance.volume = 1.0;
+
+      const voices = synth.getVoices();
+      const preferredVoices = voices.filter(v => v.lang === 'id-ID' || v.lang.startsWith('id'));
+      if (preferredVoices.length > 0) {
+        const femaleVoice = preferredVoices.find(v =>
+          v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('perempuan')
+        );
+        currentUtterance.voice = femaleVoice || preferredVoices[0];
+      }
+
+      currentUtterance.onstart = function() {
+        setTTSButtons(true);
+        document.getElementById('ttsMessage').textContent = 'Sedang membacakan hasil scan...';
+      };
+      currentUtterance.onend = function() {
+        setTTSButtons(false);
+        document.getElementById('ttsMessage').textContent = 'Suara selesai diputar';
+        currentUtterance = null;
+      };
+      currentUtterance.onerror = function(event) {
+        console.error('Speech synthesis error:', event);
+        setTTSButtons(false);
+        document.getElementById('ttsMessage').textContent = 'Error: TTS tidak tersedia';
+        currentUtterance = null;
+      };
+
+      synth.speak(currentUtterance);
+    }
+
+    function stopSpeech() {
+      if (synth && synth.speaking) synth.cancel();
+      setTTSButtons(false);
+      currentUtterance = null;
+    }
+
+    function formatForTTS(text) {
+      const cleanText = text
+        .replace(/[^\w\s\-]/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return `KTM ${cleanText}. Berhasil di CETAK`;
+    }
+
+    function autoRunTTS(scanResult) {
+      document.getElementById('ttsControls').style.display = 'block';
+      document.getElementById('ttsMessage').textContent = 'Memutar suara otomatis...';
+      setTimeout(() => speakText(formatForTTS(scanResult)), 800);
+    }
+
+    if (synth) {
+      synth.onvoiceschanged = function() {
+        console.log('TTS Voices loaded:', synth.getVoices().length);
+      };
+    }
+
+    // ================= KAMERA (PATCH CHROME BARU) =================
+    function pesanErrorKamera(err) {
+      const map = {
+        NotAllowedError: 'Izin kamera ditolak. Klik ikon gembok di address bar → Kamera → Izinkan, lalu muat ulang halaman.',
+        NotFoundError: 'Kamera tidak ditemukan di perangkat ini.',
+        NotReadableError: 'Kamera sedang dipakai aplikasi/tab lain. Tutup dulu lalu SCAN lagi.',
+        OverconstrainedError: 'Kamera yang dipilih tidak tersedia. Pilih kamera lain lalu SCAN lagi.',
+        SecurityError: 'Browser memblokir kamera di halaman ini (cek izin situs / iframe).'
+      };
+      return map[err && err.name] || ('Kamera gagal dibuka: ' + (err && err.message ? err.message : err));
+    }
+
+    async function mintaIzinKamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw { name: 'SecurityError', message: 'mediaDevices tidak tersedia' };
+      }
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      s.getTracks().forEach(t => t.stop()); // hanya untuk memicu izin
+    }
+
+    const codeReader = new ZXing.BrowserMultiFormatReader();
+
+    function setupVideoResponsive() {
+      const video = document.getElementById('video');
+      const container = document.querySelector('.video-container');
+      if (container && video) {
+        const w = container.offsetWidth;
+        video.width = w;
+        video.height = w;
+      }
+    }
+
+    window.addEventListener('load', function () {
+      setupVideoResponsive();
+      window.addEventListener('resize', setupVideoResponsive);
+
+      // TTS buttons
+      document.getElementById('playTTS').addEventListener('click', () => {
+        if (lastScanResult) speakText(formatForTTS(lastScanResult));
+      });
+      document.getElementById('repeatTTS').addEventListener('click', () => {
+        if (lastScanResult) speakText(formatForTTS(lastScanResult));
+      });
+      document.getElementById('stopTTS').addEventListener('click', stopSpeech);
+
+      // Kamera
+      let selectedDeviceId; // undefined = browser pilih kamera belakang
+      const sourceSelect = document.getElementById('sourceSelect');
+
+      async function isiDaftarKamera() {
+        const devices = await codeReader.listVideoInputDevices();
+        const valid = devices.filter(d => d.deviceId); // buang deviceId "" (sebelum izin)
+        sourceSelect.innerHTML = '';
+        valid.forEach((d, i) => {
+          const opt = document.createElement('option');
+          opt.text = d.label || ('Kamera ' + (i + 1));
+          opt.value = d.deviceId;
+          sourceSelect.appendChild(opt);
+        });
+        if (valid.length) {
+          if (!valid.some(d => d.deviceId === selectedDeviceId)) {
+            const belakang = valid.find(d => /back|rear|belakang|environment/i.test(d.label));
+            selectedDeviceId = (belakang || valid[0]).deviceId;
+          }
+          sourceSelect.value = selectedDeviceId;
+          document.getElementById('sourceSelectPanel').style.display = 'block';
+        }
+      }
+
+      sourceSelect.onchange = () => {
+        if (document.getElementById('video').style.display === 'block') {
+          Swal.fire({ text: "Setelah mengganti kamera, tekan RESET lalu SCAN lagi", icon: "warning", timer: 3000 });
+        }
+        selectedDeviceId = sourceSelect.value;
+      };
+
+      isiDaftarKamera().catch(console.error); // terisi otomatis kalau izin sudah pernah diberikan
+
+      document.getElementById('startButton').addEventListener('click', async () => {
+        getLocationConstant2();
+        setupVideoResponsive();
+        codeReader.reset();
+        try {
+          await mintaIzinKamera();
+          await isiDaftarKamera(); // setelah izin, deviceId & label sudah terisi
+          document.getElementById('video').style.display = 'block';
+          await codeReader.decodeFromVideoDevice(selectedDeviceId || undefined, 'video', (result, err) => {
+            if (result) {
+              codeReader.reset();
+              document.getElementById('video').style.display = 'none';
+              document.getElementById('result').textContent = result.text;
+              responseResult(result.text);
+            }
+            if (err && !(err instanceof ZXing.NotFoundException)) console.warn(err);
+          });
+          console.log('Kamera aktif:', selectedDeviceId || '(default belakang)');
+        } catch (err) {
+          console.error('Kamera error:', err);
+          document.getElementById('video').style.display = 'none';
+          Swal.fire({ title: 'Kamera tidak bisa dibuka', text: pesanErrorKamera(err), icon: 'error' });
+        }
+      });
+
+      document.getElementById('resetButton').addEventListener('click', () => {
+        codeReader.reset();
+        stopSpeech();
+        document.getElementById('ttsControls').style.display = 'none';
+        lastScanResult = "";
+        document.getElementById('result').textContent = '';
+        if (document.getElementById('video').style.display === 'none') {
+          Swal.fire({ text: "Tekan tombol SCAN untuk mengaktifkan kamera", icon: "info", timer: 2000 });
+        }
+        document.getElementById('video').style.display = 'none';
+      });
+    });
+
+    // ================= GEOLOCATION =================
+    function getLocationConstant2(){
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(onGeoSuccess2, onGeoError2);
+      } else {
+        document.getElementById("Latitude2").value = "Device not compatible";
+        document.getElementById("Longitude2").value = "Device not compatible";
+      }
+    }
+
+    function onGeoSuccess2(event) {
+      document.getElementById("Latitude2").value = event.coords.latitude;
+      document.getElementById("Longitude2").value = event.coords.longitude;
+    }
+
+    function onGeoError2(event) {
+      Swal.fire({
+        title: 'Peringatan',
+        text: 'Aktifkan fitur geolocation di perangkat Anda lalu SCAN lagi.',
+        icon: 'warning'
+      });
+      document.getElementById("Latitude2").value = "Not shared...";
+      document.getElementById("Longitude2").value = "Not shared...";
+    }
+
+    // ================= SIMPAN PRESENSI =================
+    function responseResult(x) {
+      lastScanResult = x;
+      autoRunTTS(x);
+      confirmationResult();
+    }
+
+    function confirmationResult() {
+      const loading = document.getElementById('loadingData');
+      if (document.getElementById('result').textContent === '') return;
+      loading.classList.remove('invisible');
+
+      const data = {
+        label: document.getElementById('result').textContent,
+        lat: document.getElementById("Latitude2").value,
+        long: document.getElementById("Longitude2").value
+      };
+
+      data.token = API_TOKEN;
+
+      // text/plain → tanpa preflight CORS, aman untuk Apps Script
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(data)
+      })
+        .then(r => r.json())
+        .then(res => {
+          loading.classList.add('invisible');
+          if (!res.ok) throw new Error(res.error || 'Server menolak data');
+          Swal.fire({ title: "Data Tersimpan!", text: "Presensi berhasil dicatat", icon: "success", timer: 1500, showConfirmButton: false });
+          document.getElementById("Latitude2").value = "";
+          document.getElementById("Longitude2").value = "";
+        })
+        .catch(e => {
+          loading.classList.add('invisible');
+          Swal.fire({ title: "Gagal menyimpan", text: (e && e.message) || String(e), icon: "error" });
+        });
+
+      codeReader.reset();
+      document.getElementById('video').style.display = 'none';
+    }
+
+    window.addEventListener('beforeunload', function() {
+      stopSpeech();
+      codeReader.reset();
+    });
+  </script>
+</body>
+</html>

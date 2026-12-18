@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+  <title>Scan Antrian - Kemahasiswaan UTP</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- ZXing: sama dengan aplikasi Presensi Cetak KTM yang sudah terbukti bisa membuka kamera di HP petugas -->
+  <script src="https://unpkg.com/@zxing/library@0.15.1/umd/index.min.js"></script>
+  <!-- html5-qrcode hanya dipakai untuk membaca QR dari foto (tombol FOTO QR) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --gold:#D4A017; --gold-dark:#C49010; --gold-dim:rgba(212,160,23,.12); --gold-border:rgba(212,160,23,.35);
+      --bg:#F5F0E8; --card:#fff; --border:rgba(200,170,110,.25);
+      --text:#1A1209; --text-2:#5C3D18; --text-3:#9E7A50;
+      --green:#2A9D6B; --blue:#3B7DD8; --red:#C45E3A;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:16px}
+    .wrap{max-width:520px;margin:0 auto}
+    .head{background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#000;border-radius:18px;padding:18px 20px;margin-bottom:14px}
+    .head h1{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:center}
+    .head p{font-size:12px;opacity:.75;margin-top:2px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px}
+    .ev{display:flex;align-items:center;gap:10px}
+    .ev .lb{font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.6px}
+    .ev .vl{font-size:16px;font-weight:700}
+    .ev button{margin-left:auto}
+    .btn{border:none;border-radius:10px;padding:11px 14px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+    .btn-gold{background:var(--gold);color:#000}
+    .btn-ghost{background:var(--gold-dim);color:var(--text-2);border:1px solid var(--gold-border)}
+    .btn-red{background:var(--red);color:#fff}
+    .btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+    .row-btn{display:flex;gap:10px}
+    .row-btn .btn{flex:1}
+    #reader{position:relative;width:100%;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#111;margin-top:12px;display:none}
+    #reader.on{display:block}
+    #reader video{width:100%;height:100%;object-fit:cover;display:block}
+    #reader .bingkai{position:absolute;inset:12%;border:2px dashed rgba(255,255,255,.75);border-radius:10px;pointer-events:none}
+    .kamera{margin-top:12px}
+    .kamera label{display:block;font-size:12px;color:var(--text-3);margin-bottom:4px}
+    .kamera select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;background:#fff}
+    .hint{font-size:12px;color:var(--text-3);margin-top:8px;text-align:center}
+    .q-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .q-head strong{font-size:15px}
+    .q-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+    .q-no{width:44px;height:44px;border-radius:12px;background:var(--gold-dim);color:var(--gold-dark);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .q-item.Dipanggil .q-no{background:var(--blue);color:#fff}
+    .q-item.Selesai{opacity:.5}
+    .q-item.Batal{opacity:.35;text-decoration:line-through}
+    .q-info{flex:1;min-width:0}
+    .q-nm{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-sub{font-size:11px;color:var(--text-3)}
+    .q-act{display:flex;gap:6px;flex-shrink:0}
+    .empty{text-align:center;color:var(--text-3);font-size:13px;padding:16px}
+    .blocked{text-align:center;padding:30px 16px}
+    .blocked i{font-size:40px;color:var(--gold);margin-bottom:12px}
+    .blocked a{display:inline-block;margin-top:14px;text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1><i class="fas fa-qrcode"></i> Scan Antrian</h1>
+    <p>Pelayanan Kemahasiswaan UTP Surakarta — scan QR pada KTM</p>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="card ev">
+      <i class="fas fa-calendar-check" style="font-size:22px;color:var(--gold)"></i>
+      <div><div class="lb">Event / Layanan hari ini</div><div class="vl" id="ev-nama">-</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="pilihEvent(true)"><i class="fas fa-pen"></i> Ganti</button>
+    </div>
+
+    <div class="card">
+      <div class="row-btn">
+        <button class="btn btn-gold" id="btn-scan" onclick="mulaiScan()"><i class="fas fa-camera"></i> SCAN KTM</button>
+        <button class="btn btn-red" id="btn-stop" onclick="stopScan()" style="display:none"><i class="fas fa-stop"></i> STOP</button>
+        <button class="btn btn-ghost" onclick="fotoQr()" title="Pakai aplikasi kamera HP"><i class="fas fa-image"></i> FOTO QR</button>
+      </div>
+      <div class="kamera" id="kamera-panel" style="display:none">
+        <label for="sourceSelect"><i class="fas fa-camera"></i> Pilih Kamera</label>
+        <select id="sourceSelect" onchange="gantiKamera(this.value)"></select>
+      </div>
+      <div id="reader"><video id="video" playsinline muted></video><div class="bingkai"></div></div>
+      <div id="reader-file" style="display:none"></div>
+      <input type="file" id="foto-input" accept="image/*" capture="environment" style="display:none" onchange="scanFoto(this)">
+      <div class="hint" id="scan-hint">Kamera belakang HP akan dipakai. Arahkan ke QR code di pojok kanan bawah KTM.<br>Jika kamera tidak bisa dibuka, pakai tombol <b>FOTO QR</b>.</div>
+    </div>
+
+    <div class="card">
+      <div class="q-head">
+        <strong><i class="fas fa-list-ol" style="color:var(--gold)"></i> Antrian <span id="q-tgl"></span></strong>
+        <button class="btn btn-gold btn-sm" onclick="panggilBerikutnya()"><i class="fas fa-bullhorn"></i> Panggil berikutnya</button>
+      </div>
+      <div id="q-list"><div class="empty">Memuat…</div></div>
+    </div>
+  </div>
+
+  <div id="blocked" class="card blocked" style="display:none">
+    <i class="fas fa-lock"></i>
+    <div style="font-weight:700;margin-bottom:6px">Khusus Petugas</div>
+    <div style="font-size:13px;color:var(--text-3)">Silakan login sebagai admin terlebih dahulu, lalu buka menu <b>Scan Antrian</b> dari dashboard admin.</div>
+    <a class="btn btn-gold" id="link-login" href="#">Ke Halaman Login</a>
+  </div>
+</div>
+
+<!-- Saran event untuk popup pilih event -->
+<datalist id="ev-list"></datalist>
+
+<script>
+/*
+ * Semua data antrian tetap disimpan oleh PORTAL Kemahasiswaan lewat API doPost (sesi & role petugas divalidasi di sana).
+ */
+/* Halaman ini sekarang di-hosting di luar Apps Script (Netlify) agar kamera tidak diblokir Google. */
+var PORTAL_URL = 'https://script.google.com/macros/s/AKfycbx7pr9JnfQKEl7FxOYvR_ffBCxx87ZxLF_sZZPuJJ5xgcZcF0l6uNgRtleX3kePuFLCrw/exec';
+var scriptUrl = PORTAL_URL;   /* portal: untuk tombol login */
+var API_URL = PORTAL_URL;     /* portal /exec (doPost) */
+var sessionId = null;
+
+/* Panggil API portal. Body text/plain (bawaan fetch untuk string) → tanpa preflight CORS. */
+function api(aksi, data) {
+  var body = Object.assign({ aksi: aksi, sessionId: sessionId }, data || {});
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
+    .then(function(r) {
+      return r.text().then(function(t) {
+        try { return JSON.parse(t); }
+        catch (e) { throw new Error('Respons portal bukan JSON (HTTP ' + r.status + ', ' + r.url.slice(0, 80) + '): ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)); }
+      });
+    });
+}
+var zx = null;              /* ZXing BrowserMultiFormatReader */
+var kameraId = '';          /* deviceId dari dropdown Pilih Kamera */
+var lanjutOtomatis = false; /* setelah scan dari kamera berhasil, kamera dibuka lagi otomatis */
+var scanning = false;
+var busy = false;
+var antrian = [];
+var EVENT_KEY = 'antrian_event';
+var EVENT_SARAN = ['Pelayanan Umum Kemahasiswaan', 'Pengambilan KTM', 'Konsultasi Beasiswa', 'Surat Keterangan Aktif', 'Legalisir'];
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+/* Tanggal hari ini (WIB) yyyy-mm-dd */
+function hariIni() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ── Event: popup hanya muncul 1x per hari (disimpan di perangkat ini) ── */
+function eventAktif() {
+  try {
+    var o = JSON.parse(lsGet(EVENT_KEY) || 'null');
+    if (o && o.tgl === hariIni() && o.nama) return o.nama;
+  } catch (e) {}
+  return '';
+}
+function pilihEvent(paksa) {
+  var sekarang = eventAktif();
+  if (sekarang && !paksa) { tampilEvent(); return Promise.resolve(sekarang); }
+
+  var saran = EVENT_SARAN.slice();
+  antrian.forEach(function(r) { if (saran.indexOf(r.event) === -1) saran.unshift(r.event); });
+  document.getElementById('ev-list').innerHTML = saran.map(function(s) { return '<option value="' + esc(s) + '">'; }).join('');
+
+  return Swal.fire({
+    title: 'Event / Layanan Hari Ini',
+    html: '<div style="font-size:13px;color:#9E7A50">Antrian ini untuk pelayanan apa? Pilihan ini hanya ditanyakan sekali hari ini.</div>',
+    input: 'text',
+    inputValue: sekarang || '',
+    inputPlaceholder: 'Contoh: Pengambilan KTM',
+    inputAttributes: { list: 'ev-list', maxlength: 100, autocomplete: 'off' },
+    confirmButtonText: 'Simpan',
+    confirmButtonColor: '#D4A017',
+    showCancelButton: !!sekarang,
+    cancelButtonText: 'Batal',
+    allowOutsideClick: !!sekarang,
+    inputValidator: function(v) { if (!String(v || '').trim()) return 'Nama event/layanan wajib diisi'; }
+  }).then(function(r) {
+    if (r.isConfirmed) {
+      lsSet(EVENT_KEY, JSON.stringify({ tgl: hariIni(), nama: String(r.value).trim().replace(/\s+/g, ' ') }));
+    }
+    tampilEvent();
+    renderAntrian();
+    return eventAktif();
+  });
+}
+function tampilEvent() {
+  document.getElementById('ev-nama').textContent = eventAktif() || '-';
+}
+
+/* ── Scanner (kamera belakang) ── */
+function mulaiScan() {
+  if (!eventAktif()) { pilihEvent(false).then(function(ev) { if (ev) mulaiScan(); }); return; }
+  if (scanning) return;
+  zx = zx || new ZXing.BrowserMultiFormatReader();
+  scanning = true;
+  document.getElementById('reader').classList.add('on');
+  document.getElementById('btn-scan').style.display = 'none';
+  document.getElementById('btn-stop').style.display = '';
+
+  /* Sama seperti aplikasi Presensi Cetak KTM: decodeFromVideoDevice(deviceId, 'video', callback).
+     deviceId kosong → ZXing memakai kamera belakang (facingMode environment). */
+  zx.decodeFromVideoDevice(kameraId || undefined, 'video', function(result) {
+    if (result && !busy) {
+      lanjutOtomatis = true;
+      onScan(result.getText ? result.getText() : result.text);
+    }
+  }).then(function() {
+    siapkanKamera();                 /* setelah izin diberikan, nama kamera (facing back/front) baru terbaca */
+  }).catch(function(err) {
+    resetTampilanScan();
+    diagnosaKamera(err).then(function(diag) {
+      var errPertama = err;
+      var ditolak = /NotAllowed|Permission/i.test(String(errPertama || err));
+      var iframeBlok = diag.policy === 'DIBLOKIR';
+      Swal.fire({
+        icon: 'error',
+        title: 'Kamera tidak bisa dibuka',
+        html: '<div style="text-align:left;font-size:13px;line-height:1.6">' +
+          (iframeBlok
+            ? 'Halaman ini dibuka di dalam bingkai (iframe) yang <b>tidak mengizinkan kamera</b>, jadi izin dari HP tidak bisa dipakai. Gunakan tombol <b>FOTO QR</b>.'
+            : ditolak
+              ? 'Akses kamera <b>ditolak browser</b>. Coba: muat ulang halaman, pastikan dibuka di <b>Chrome</b> (bukan dari WhatsApp/Instagram), lalu cek <b>Pengaturan HP → Aplikasi → Chrome → Izin → Kamera</b>. Sementara itu gunakan <b>FOTO QR</b>.'
+              : 'Kamera gagal dibuka. Gunakan tombol <b>FOTO QR</b>.') +
+          '<div style="margin-top:10px;padding:8px 10px;background:#FAF5EC;border-radius:8px;font-family:monospace;font-size:11px;word-break:break-all">' +
+          'Diagnosis (kirim ke admin bila perlu):<br>' + esc(diag.teks) + '</div></div>',
+        confirmButtonText: 'Pakai FOTO QR',
+        showCancelButton: true,
+        cancelButtonText: 'Tutup',
+        confirmButtonColor: '#D4A017'
+      }).then(function(r) { if (r.isConfirmed) fotoQr(); });
+    });
+  });
+}
+
+/* Kumpulkan informasi penyebab kamera gagal */
+function diagnosaKamera(err) {
+  var d = { policy: '?', izin: '?' };
+  try {
+    var fp = document.permissionsPolicy || document.featurePolicy;
+    if (fp && fp.allowsFeature) d.policy = fp.allowsFeature('camera') ? 'diizinkan' : 'DIBLOKIR';
+  } catch (e) {}
+  var p = (navigator.permissions && navigator.permissions.query)
+    ? navigator.permissions.query({ name: 'camera' }).then(function(s) { d.izin = s.state; }).catch(function() {})
+    : Promise.resolve();
+  return p.then(function() {
+    var nama = err && err.name ? err.name : '';
+    d.teks = 'error=' + (nama ? nama + ': ' : '') + String(err && err.message ? err.message : err).slice(0, 160) +
+      ' | policy-iframe=' + d.policy + ' | izin=' + d.izin +
+      ' | mediaDevices=' + (!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) +
+      ' | secure=' + window.isSecureContext;
+    return d;
+  });
+}
+
+/* Perkecil foto (sisi terpanjang maks. `maks` px) agar decode QR cepat */
+function perkecilFoto(file, maks) {
+  return new Promise(function(resolve) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() {
+      var skala = Math.min(1, maks / Math.max(img.width, img.height));
+      if (skala >= 1) { URL.revokeObjectURL(url); resolve(file); return; }
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * skala);
+      c.height = Math.round(img.height * skala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b) {
+        resolve(b ? new File([b], 'ktm.jpg', { type: 'image/jpeg' }) : file);
+      }, 'image/jpeg', 0.9);
+    };
+    img.onerror = function() { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+/* ── Cadangan: foto QR lewat aplikasi kamera HP (tidak perlu izin kamera browser) ── */
+function fotoQr() {
+  if (!eventAktif()) { pilihEvent(false).then(function(ev) { if (ev) fotoQr(); }); return; }
+  var inp = document.getElementById('foto-input');
+  inp.value = '';
+  inp.click();
+}
+function scanFoto(inp) {
+  var file = inp.files && inp.files[0];
+  if (!file) return;
+  stopScan().then(function() {
+    var pembaca = new Html5Qrcode('reader-file');
+    Swal.fire({ title: 'Membaca QR…', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    perkecilFoto(file, 1600).then(function(kecil) {
+      return pembaca.scanFile(kecil, false).catch(function() {
+        return pembaca.scanFile(file, false);          /* gagal di ukuran kecil → coba foto asli */
+      });
+    }).then(function(text) {
+      try { pembaca.clear(); } catch (e) {}
+      onScan(text);
+    }).catch(function() {
+      try { pembaca.clear(); } catch (e) {}
+      Swal.fire('QR tidak terbaca', 'Pastikan foto fokus dan QR terlihat jelas & tidak silau, lalu coba lagi.', 'warning');
+    });
+  });
+}
+/* ── Daftar kamera (dropdown "Pilih Kamera"), default kamera belakang ── */
+function siapkanKamera() {
+  zx = zx || new ZXing.BrowserMultiFormatReader();
+  return zx.listVideoInputDevices().then(function(devs) {
+    var sel = document.getElementById('sourceSelect');
+    sel.innerHTML = '';
+    devs.forEach(function(d, i) {
+      var o = document.createElement('option');
+      o.value = d.deviceId;
+      o.text = d.label || ('Kamera ' + (i + 1));
+      sel.appendChild(o);
+    });
+    var ada = devs.some(function(d) { return d.deviceId === kameraId; });
+    if (!ada) {
+      var belakang = devs.filter(function(d) { return /back|rear|belakang|environment/i.test(d.label || ''); });
+      kameraId = belakang.length ? belakang[0].deviceId : '';    /* label belum terbaca → biarkan ZXing pilih kamera belakang */
+    }
+    if (kameraId) sel.value = kameraId;
+    document.getElementById('kamera-panel').style.display = devs.length ? '' : 'none';
+    return devs;
+  }).catch(function() {});
+}
+function gantiKamera(id) {
+  kameraId = id;
+  if (scanning) { stopScan(); mulaiScan(); }
+}
+function resetTampilanScan() {
+  scanning = false;
+  document.getElementById('reader').classList.remove('on');
+  document.getElementById('btn-scan').style.display = '';
+  document.getElementById('btn-stop').style.display = 'none';
+}
+function stopScan() {
+  lanjutOtomatis = false;
+  if (zx) { try { zx.reset(); } catch (e) {} }
+  resetTampilanScan();
+  return Promise.resolve();
+}
+function onScan(text) {
+  if (busy) return;
+  busy = true;
+  var dariKamera = lanjutOtomatis;
+  if (zx) { try { zx.reset(); } catch (e) {} }    /* hentikan kamera selama memproses (seperti aplikasi presensi) */
+  resetTampilanScan();
+  lanjutOtomatis = dariKamera;
+  if (navigator.vibrate) navigator.vibrate(120);
+
+  Swal.fire({ title: 'Memproses…', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+  api('tambah', { qr: text, event: eventAktif() })
+    .then(function(res) {
+      if (!res || !res.success) {
+        Swal.fire('Gagal', (res && res.message) || 'Tidak dapat menambah antrian.', 'error').then(lanjutScan);
+        return;
+      }
+      ucap('Nomor antrian ' + res.nomor + (res.nama ? ', ' + res.nama : ''));
+      Swal.fire({
+        icon: res.duplikat ? 'info' : 'success',
+        title: 'No. ' + res.nomor,
+        html: '<div style="font-size:16px;font-weight:700">' + esc(res.nama || '(nama tidak ditemukan di database)') + '</div>' +
+              '<div style="font-size:13px;color:#9E7A50">' + esc(res.nim) + (res.prodi ? ' · ' + esc(res.prodi) : '') + '</div>' +
+              '<div style="font-size:12px;margin-top:8px">' + esc(res.message) + '</div>',
+        timer: 2500, showConfirmButton: false
+      }).then(lanjutScan);
+      muatAntrian();
+    })
+    .catch(function(e) {
+      Swal.fire('Kesalahan koneksi', String(e), 'error').then(lanjutScan);
+    });
+}
+function lanjutScan() {
+  busy = false;
+  if (lanjutOtomatis) { lanjutOtomatis = false; mulaiScan(); }   /* hasil dari kamera → langsung siap scan KTM berikutnya */
+}
+function ucap(teks) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(teks);
+  u.lang = 'id-ID'; u.rate = 1.1;
+  window.speechSynthesis.speak(u);
+}
+
+/* ── Daftar antrian (event aktif) ── */
+function muatAntrian() {
+  api('daftar')
+    .then(function(res) {
+      if (!res || !res.success) { cekSesiGagal(res); return; }
+      antrian = res.data || [];
+      document.getElementById('q-tgl').textContent = '— ' + res.tanggal;
+      renderAntrian();
+    })
+    .catch(function() {});
+}
+function renderAntrian() {
+  var ev = eventAktif().toLowerCase();
+  var list = antrian.filter(function(r) { return String(r.event).toLowerCase() === ev; });
+  var el = document.getElementById('q-list');
+  if (!list.length) { el.innerHTML = '<div class="empty">Belum ada antrian untuk event ini.</div>'; return; }
+  el.innerHTML = list.map(function(r) {
+    var act = '';
+    if (r.status === 'Menunggu')  act = '<button class="btn btn-gold btn-sm" onclick="ubahStatus(\'' + esc(r.id) + '\',\'Dipanggil\')" title="Panggil"><i class="fas fa-bullhorn"></i></button>' +
+                                        '<button class="btn btn-ghost btn-sm" onclick="ubahStatus(\'' + esc(r.id) + '\',\'Batal\')" title="Batalkan"><i class="fas fa-xmark"></i></button>';
+    if (r.status === 'Dipanggil') act = '<button class="btn btn-ghost btn-sm" onclick="panggilUlang(\'' + esc(r.id) + '\')" title="Panggil ulang"><i class="fas fa-volume-high"></i></button>' +
+                                        '<button class="btn btn-gold btn-sm" onclick="ubahStatus(\'' + esc(r.id) + '\',\'Selesai\')" title="Selesai"><i class="fas fa-check"></i></button>';
+    return '<div class="q-item ' + esc(r.status) + '">' +
+      '<div class="q-no">' + esc(r.nomor) + '</div>' +
+      '<div class="q-info"><div class="q-nm">' + esc(r.nama || r.nim) + '</div>' +
+      '<div class="q-sub">' + esc(r.nim) + ' · ' + esc(String(r.waktu).replace(/:\d{2}$/, '')) + ' · ' + esc(r.status) + '</div></div>' +
+      '<div class="q-act">' + act + '</div></div>';
+  }).join('');
+}
+function ubahStatus(id, status) {
+  var r = antrian.filter(function(x) { return x.id === id; })[0];
+  api('status', { id: id, status: status })
+    .then(function(res) {
+      if (!res || !res.success) { Swal.fire('Gagal', (res && res.message) || 'Gagal mengubah status', 'error'); return; }
+      if (status === 'Dipanggil' && r) ucap('Nomor antrian ' + r.nomor + (r.nama ? ', ' + r.nama : '') + ', silakan menuju meja pelayanan');
+      muatAntrian();
+    })
+    .catch(function(e) { Swal.fire('Kesalahan koneksi', String(e), 'error'); });
+}
+function panggilUlang(id) {
+  var r = antrian.filter(function(x) { return x.id === id; })[0];
+  if (r) ucap('Nomor antrian ' + r.nomor + (r.nama ? ', ' + r.nama : '') + ', silakan menuju meja pelayanan');
+}
+function panggilBerikutnya() {
+  var ev = eventAktif().toLowerCase();
+  var next = antrian.filter(function(r) { return String(r.event).toLowerCase() === ev && r.status === 'Menunggu'; })[0];
+  if (!next) { Swal.fire({ icon: 'info', title: 'Tidak ada antrian menunggu', timer: 1800, showConfirmButton: false }); return; }
+  /* Yang sedang dipanggil di event ini otomatis ditandai selesai */
+  antrian.filter(function(r) { return String(r.event).toLowerCase() === ev && r.status === 'Dipanggil'; })
+    .forEach(function(r) { api('status', { id: r.id, status: 'Selesai' }).catch(function() {}); });
+  ubahStatus(next.id, 'Dipanggil');
+}
+
+/* ── Sesi petugas ── */
+function cekSesiGagal(res) {
+  if (res && /sesi/i.test(res.message || '')) tampilBlokir();
+}
+function tampilBlokir() {
+  stopScan();
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('blocked').style.display = '';
+  document.getElementById('link-login').href = scriptUrl;
+}
+window.addEventListener('load', function() {
+  (function() {
+    var us = new URLSearchParams(window.location.search).get('sessionId');
+    sessionId = us || lsGet('portal_admin_session');
+    if (us) {
+      lsSet('portal_admin_session', us);
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) {}  /* sembunyikan sessionId dari URL */
+    }
+    if (!sessionId) { tampilBlokir(); return; }
+    api('cek')
+      .then(function(res) {
+        if (!res || !res.success) { tampilBlokir(); return; }
+        document.getElementById('app').style.display = '';
+        siapkanKamera();                      /* isi dropdown Pilih Kamera (seperti aplikasi presensi) */
+        tampilEvent();
+        muatAntrian();
+        pilihEvent(false);                    /* popup hanya jika belum dipilih hari ini */
+        setInterval(muatAntrian, 15000);
+      })
+      .catch(function(e) {
+        Swal.fire('Tidak dapat terhubung ke portal', String(e), 'error');
+      });
+  })();
+});
+</script>
+</body>
+</html>
